@@ -1,0 +1,46 @@
+
+{
+    order forward_proxy before file_server
+
+    log {
+        exclude http.log.error
+    }
+}
+
+:443, {$DOMAIN} {
+    tls internal
+
+    encode
+
+    forward_proxy {
+        basic_auth {$NAIVE_USERNAME} {$NAIVE_PASSWORD}
+
+        hide_ip
+        hide_via
+        probe_resistance
+
+        acl {
+            # Block private, loopback, link-local and reserved destinations.
+            deny 0.0.0.0/8
+            deny 10.0.0.0/8
+            deny 100.64.0.0/10
+            deny 127.0.0.0/8
+            deny 169.254.0.0/16
+            deny 172.16.0.0/12
+            deny 192.168.0.0/16
+            deny 224.0.0.0/4
+            deny 240.0.0.0/4
+            deny ::1/128
+            deny fc00::/7
+            deny fe80::/10
+            deny ff00::/8
+
+            # Allow all other destinations.
+            allow all
+        }
+    }
+
+    file_server {
+        root /srv
+    }
+}

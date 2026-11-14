@@ -1,0 +1,209 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+COMPOSE_FILE="$SCRIPT_DIR/docker-compose.yaml"
+ENV_FILE="$SCRIPT_DIR/.env"
+DIRECT_TEMPLATE="$SCRIPT_DIR/config/templates/Caddyfile.direct"
+UPSTREAM_TEMPLATE="$SCRIPT_DIR/config/templates/Caddyfile.upstream"
+GENERATED_DIR="$SCRIPT_DIR/config/caddy"
+GENERATED_CADDYFILE="$GENERATED_DIR/Caddyfile"
+
+info()    { printf '[INFO] %s\n' "$*"; }
+success() { printf '[OK] %s\n' "$*"; }
+die()     { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
+
+require_docker() {
+    command -v docker >/dev/null 2>&1 || die "Docker is not installed."
+    docker compose version >/dev/null 2>&1 || die "Docker Compose plugin is not installed."
+}
+
+load_config() {
+    [[ -f "$ENV_FILE" ]] || die "Missing .env. Copy .env.example to .env and configure it."
+
+    set -a
+    # .env is an operator-maintained shell-compatible file.
+    source "$ENV_FILE"
+    set +a
+
+    : "${MODE:=direct}"
+    : "${DOMAIN:?DOMAIN is required in .env}"
+    : "${ACME_EMAIL:?ACME_EMAIL is required in .env}"
+    : "${NAIVE_USERNAME:?NAIVE_USERNAME is required in .env}"
+    : "${NAIVE_PASSWORD:?NAIVE_PASSWORD is required in .env}"
+}
+
+validate_upstream_target() {
+    local target="${UPSTREAM_TARGET:-}"
+    local port
+
+    [[ -n "$target" ]] || die "UPSTREAM_TARGET is required in upstream mode."
+
+    if [[ "$target" =~ ^\[([0-9A-Fa-f:.]+)\]:([0-9]{1,5})$ ]]; then
+        port="${BASH_REMATCH[2]}"
+    elif [[ "$target" =~ ^([A-Za-z0-9.-]+):([0-9]{1,5})$ ]]; then
+        port="${BASH_REMATCH[2]}"
+    else
+        die "UPSTREAM_TARGET must be host:port; IPv6 must use [address]:port."
+    fi
+
+    local port_number=$((10#$port))
+    (( port_number >= 1 && port_number <= 65535 )) ||
+        die "UPSTREAM_TARGET port must be between 1 and 65535."
+}
+
+require_config() {
+    load_config
+
+    [[ -f "$DIRECT_TEMPLATE" ]] || die "Missing direct Caddyfile template."
+    [[ -f "$UPSTREAM_TEMPLATE" ]] || die "Missing upstream Caddyfile template."
+
+    case "$MODE" in
+        direct)
+            ;;
+        upstream)
+            validate_upstream_target
+            ;;
+        *)
+            die "MODE must be direct or upstream."
+            ;;
+    esac
+
+    [[ "$NAIVE_USERNAME" =~ ^[A-Za-z0-9_.-]+$ ]] ||
+        die "NAIVE_USERNAME may contain only letters, digits, dot, underscore and hyphen."
+
+    [[ "$NAIVE_PASSWORD" =~ ^[A-Za-z0-9_-]{8,}$ ]] ||
+        die "Use a password of at least 8 characters containing letters, digits, '_' or '-'."
+}
+
+compose() {
+    docker compose \
+        --project-directory "$SCRIPT_DIR" \
+        -f "$COMPOSE_FILE" \
+        "$@"
+}
+
+render_config() {
+    mkdir -p "$SCRIPT_DIR/data" "$GENERATED_DIR"
+    chmod 777 "$SCRIPT_DIR/data" "$GENERATED_DIR" "$SCRIPT_DIR/config"
+
+    if [[ "$MODE" == "direct" ]]; then
+        cp "$DIRECT_TEMPLATE" "$GENERATED_CADDYFILE"
+    else
+        cp "$UPSTREAM_TEMPLATE" "$GENERATED_CADDYFILE"
+    fi
+
+    chmod 666 "$GENERATED_CADDYFILE"
+
+    compose run --rm --no-deps --entrypoint caddy naive-terminator \
+        fmt --overwrite /config/Caddyfile
+}
+
+validate() {
+    require_config
+    render_config
+
+    compose config -q
+
+    info "Validating generated Caddy configuration..."
+    compose run --rm --no-deps --entrypoint caddy naive-terminator \
+        validate --config /config/Caddyfile --adapter caddyfile
+
+    success "Configuration is valid."
+}
+
+init() {
+    require_docker
+    validate
+    success "Initialization complete."
+}
+
+start() {
+    require_docker
+    validate
+
+    info "Building and starting Naive Terminator..."
+    compose up -d --build
+
+    success "Naive Terminator started."
+}
+
+stop() {
+    require_docker
+    compose stop
+    success "Naive Terminator stopped."
+}
+
+restart() {
+    require_docker
+    validate
+    compose up -d --force-recreate
+    success "Naive Terminator recreated."
+}
+
+down() {
+    require_docker
+    compose down
+    success "Container removed. Local data and configuration directories were preserved."
+}
+
+status() {
+    require_docker
+    compose ps
+}
+
+logs() {
+    require_docker
+    compose logs -f --tail=100 naive-terminator
+}
+
+update() {
+    require_docker
+    validate
+    compose build --pull
+    compose up -d --force-recreate
+    success "Naive Terminator rebuilt and restarted."
+}
+
+show_help() {
+    cat <<'HELP'
+Naive Terminator
+
+Usage:
+  ./naive_terminator <command>
+
+Commands:
+  init       Generate and validate the Caddy configuration
+  start      Build and start the service
+  stop       Stop the service
+  restart    Validate and recreate the container
+  down       Remove the container (preserve local data)
+  status     Show container status
+  logs       Follow service logs
+  update     Rebuild and restart
+  help       Show this help
+HELP
+}
+
+main() {
+    local command="${1:-help}"
+
+    case "$command" in
+        init)       init ;;
+        start|up)   start ;;
+        stop)       stop ;;
+        restart)    restart ;;
+        down)       down ;;
+        status|ps)  status ;;
+        logs)       logs ;;
+        update)     update ;;
+        help|-h|--help) show_help ;;
+        *)
+            show_help
+            die "Unknown command: $command"
+            ;;
+    esac
+}
+
+main "$@"

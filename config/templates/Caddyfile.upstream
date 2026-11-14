@@ -1,0 +1,28 @@
+
+{
+    order forward_proxy before file_server
+
+    log {
+        exclude http.log.error
+    }
+}
+
+:443, {$DOMAIN} {
+    tls {$ACME_EMAIL}
+
+    encode
+
+    forward_proxy {
+        basic_auth {$NAIVE_USERNAME} {$NAIVE_PASSWORD}
+
+        hide_ip
+        hide_via
+        probe_resistance
+
+        upstream http://127.0.0.1:18080
+    }
+
+    file_server {
+        root /srv
+    }
+}
