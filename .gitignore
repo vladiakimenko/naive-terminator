@@ -1,5 +1,7 @@
 .env
-data/
+/data/
+/certs/*
+!/certs/.gitkeep
 config/caddy/*
 !config/caddy/.gitkeep
 

@@ -8,7 +8,7 @@
 }
 
 :443, {$DOMAIN} {
-    tls {$ACME_EMAIL}
+    tls /certs/fullchain.cer /certs/{$DOMAIN}.key
 
     encode
 

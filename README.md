@@ -138,6 +138,51 @@ Important Docker networking detail:
 - For a service on another container, attach both containers to a shared
   Docker network and use its service/container DNS name.
 
+## TLS certificate
+
+Naive Terminator requires a publicly trusted TLS certificate for `DOMAIN`.
+
+This project uses [acme.sh](https://github.com/acmesh-official/acme.sh) to obtain and renew certificates.
+
+Install acme.sh:
+
+```bash
+curl https://get.acme.sh | sh
+```
+
+Create the certificate directory:
+
+```bash
+mkdir -p certs
+chmod 700 certs
+```
+
+Issue a certificate using standalone HTTP-01 validation.
+Ensure TCP port 80 is reachable from the internet and not occupied by another service.
+
+```bash
+~/.acme.sh/acme.sh --issue --standalone -d YOUR_DOMAIN
+```
+
+Install the certificate:
+
+```bash
+~/.acme.sh/acme.sh --install-cert -d YOUR_DOMAIN \
+  --key-file "$(pwd)/certs/YOUR_DOMAIN.key" \
+  --fullchain-file "$(pwd)/certs/fullchain.cer"
+```
+
+Replace `YOUR_DOMAIN` with the value configured in `.env`.
+
+Start Naive Terminator only after the certificate files have been installed:
+
+```bash
+./naive_terminator init
+./naive_terminator start
+```
+
+**Renewal:** acme.sh renews certificates automatically, but standalone validation requires port 80 to be available.
+
 ## NaiveProxy client
 
 Example client configuration:
