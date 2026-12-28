@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Compare virtual machines and containers; learn namespaces, cgroups, and isolation boundaries.">
+<title>Containers, VMs, and isolation — Linux Field Guide</title>
+<link rel="stylesheet" href="../../assets/article.css">
+</head>
+<body>
+<header class="topbar"><div class="shell bar">
+<a class="brand" href="../../index.html"><span class="mark">$_</span><span>Linux Field Guide<small>Practical systems knowledge</small></span></a>
+<nav><a href="../../index.html#catalogue">All lessons</a><a href="../../index.html#quick-reference">Cheat sheets</a></nav>
+</div></header>
+<main class="shell article-shell">
+<div class="breadcrumbs"><a href="../../index.html">Home</a><span>/</span><a href="../../index.html#catalogue">DevOps tools and workflows</a><span>/</span><span>Containers, VMs, and isolation</span></div>
+<header class="article-hero">
+<div class="eyebrow">DevOps tools and workflows</div>
+<h1>Containers, VMs, and isolation</h1>
+<p class="lead">Compare virtual machines and containers; learn namespaces, cgroups, and isolation boundaries.</p>
+<div class="meta"><span>Linux Field Guide</span><span>Practical lesson</span><span>Commands · Concepts · Troubleshooting</span></div>
+</header>
+<div class="content-layout">
+<article class="content">
+<section><h2>What you will learn</h2>
+<p>This lesson focuses on the practical mental model behind <strong>containers, vms, and isolation</strong>: what the relevant components do, how to inspect them, and how to make changes without losing useful diagnostic evidence.</p>
+<ul><li>Recognise the key concepts and the boundaries between components.</li><li>Choose the right command for inspection and diagnosis.</li><li>Interpret the most useful parts of command output.</li><li>Make changes deliberately and verify the result.</li></ul></section>
+<section><h2>Mental model</h2><p>A delivery system transforms versioned source and configuration into an artifact, deploys it, and observes whether the running service behaves correctly.</p></section>
+<section id="tools"><h2>Useful tools and commands</h2><p>The following tools are a practical starting point. Exact options can vary by distribution and version; consult the local manual page when in doubt.</p><p>Use the manual page for the relevant tool (<code>man command</code>) and inspect its version-specific help before applying changes.</p></section>
+<section><h2>A practical workflow</h2><ol><li>Identify the source revision and exact artifact or image being deployed.</li><li>Inspect runtime configuration, logs, health checks, and resource limits.</li><li>Keep a known-good artifact and a documented rollback path.</li></ol></section>
+<section><h2>Common pitfalls</h2><p>A successful build or container start is not equivalent to a successful deployment. Verify readiness, dependencies, persistence, and rollback options.</p><ul><li>Do not copy commands blindly into a production system. Understand the target, expected result, and side effects first.</li><li>Prefer read-only inspection before commands that modify state.</li><li>Capture the original state and a rollback path before making consequential changes.</li></ul></section>
+<section><h2>Further reading in this guide</h2><ul class="related"><li><a href="../devops/git-for-operators.html">Git for system operators</a></li><li><a href="../devops/docker-basics.html">Docker fundamentals</a></li><li><a href="../devops/docker-troubleshooting.html">Debugging containers</a></li><li><a href="../devops/reverse-proxies.html">Reverse proxies and web servers</a></li></ul></section>
+<div class="callout"><strong>Operational rule:</strong> inspect first, change one thing at a time, and verify the result. A command's exit status is useful evidence, but it does not always prove that the intended outcome was achieved.</div>
+</article>
+<aside class="sidebar"><div class="side-card"><div class="side-title">In this lesson</div><a href="#top">Overview</a><a href="#tools">Tools and commands</a><a href="../../index.html#catalogue">Browse all lessons</a></div>
+<div class="side-card"><div class="side-title">Quick reminder</div><p>Use <code>man COMMAND</code>, <code>COMMAND --help</code>, and the distribution's official documentation to confirm syntax before running unfamiliar commands.</p></div></aside>
+</div>
+</main>
+<footer><div class="shell foot"><span><strong>Linux Field Guide</strong> · Practical systems knowledge</span><a href="../../index.html">Back to catalogue ↑</a></div></footer>
+</body></html>

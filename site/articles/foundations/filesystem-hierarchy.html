@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Understand /, /etc, /var, /usr, /home, /opt, and /tmp.">
+<title>Filesystem hierarchy — Linux Field Guide</title>
+<link rel="stylesheet" href="../../assets/article.css">
+</head>
+<body>
+<header class="topbar"><div class="shell bar">
+<a class="brand" href="../../index.html"><span class="mark">$_</span><span>Linux Field Guide<small>Practical systems knowledge</small></span></a>
+<nav><a href="../../index.html#catalogue">All lessons</a><a href="../../index.html#quick-reference">Cheat sheets</a></nav>
+</div></header>
+<main class="shell article-shell">
+<div class="breadcrumbs"><a href="../../index.html">Home</a><span>/</span><a href="../../index.html#catalogue">Linux foundations</a><span>/</span><span>Filesystem hierarchy</span></div>
+<header class="article-hero">
+<div class="eyebrow">Linux foundations</div>
+<h1>Filesystem hierarchy</h1>
+<p class="lead">Understand /, /etc, /var, /usr, /home, /opt, and /tmp.</p>
+<div class="meta"><span>Linux Field Guide</span><span>Practical lesson</span><span>Commands · Concepts · Troubleshooting</span></div>
+</header>
+<div class="content-layout">
+<article class="content">
+<section><h2>What you will learn</h2>
+<p>This lesson focuses on the practical mental model behind <strong>filesystem hierarchy</strong>: what the relevant components do, how to inspect them, and how to make changes without losing useful diagnostic evidence.</p>
+<ul><li>Recognise the key concepts and the boundaries between components.</li><li>Choose the right command for inspection and diagnosis.</li><li>Interpret the most useful parts of command output.</li><li>Make changes deliberately and verify the result.</li></ul></section>
+<section><h2>Mental model</h2><p>Separate the kernel (resource and hardware management) from user-space programs (services, shells, libraries and tools). A distribution packages these pieces into an installable operating system.</p></section>
+<section id="tools"><h2>Useful tools and commands</h2><p>The following tools are a practical starting point. Exact options can vary by distribution and version; consult the local manual page when in doubt.</p><p>Use the manual page for the relevant tool (<code>man command</code>) and inspect its version-specific help before applying changes.</p></section>
+<section><h2>A practical workflow</h2><ol><li>Identify the distribution and release: `cat /etc/os-release`.</li><li>Check the running kernel: `uname -r`.</li><li>Inspect the relevant configuration under `/etc` before changing it.</li></ol></section>
+<section><h2>Common pitfalls</h2><p>Do not assume every distribution uses the same package manager, network manager, filesystem layout details, or service defaults.</p><ul><li>Do not copy commands blindly into a production system. Understand the target, expected result, and side effects first.</li><li>Prefer read-only inspection before commands that modify state.</li><li>Capture the original state and a rollback path before making consequential changes.</li></ul></section>
+<section><h2>Further reading in this guide</h2><ul class="related"><li><a href="../foundations/linux-overview.html">Linux in a nutshell</a></li><li><a href="../foundations/boot-process.html">Boot process: firmware to login</a></li><li><a href="../foundations/distributions-and-packages.html">Distributions and package families</a></li><li><a href="../foundations/kernel-modules.html">Kernel modules and hardware</a></li></ul></section>
+<div class="callout"><strong>Operational rule:</strong> inspect first, change one thing at a time, and verify the result. A command's exit status is useful evidence, but it does not always prove that the intended outcome was achieved.</div>
+</article>
+<aside class="sidebar"><div class="side-card"><div class="side-title">In this lesson</div><a href="#top">Overview</a><a href="#tools">Tools and commands</a><a href="../../index.html#catalogue">Browse all lessons</a></div>
+<div class="side-card"><div class="side-title">Quick reminder</div><p>Use <code>man COMMAND</code>, <code>COMMAND --help</code>, and the distribution's official documentation to confirm syntax before running unfamiliar commands.</p></div></aside>
+</div>
+</main>
+<footer><div class="shell foot"><span><strong>Linux Field Guide</strong> · Practical systems knowledge</span><a href="../../index.html">Back to catalogue ↑</a></div></footer>
+</body></html>
