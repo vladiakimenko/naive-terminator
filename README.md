@@ -122,7 +122,7 @@ Set:
 ```dotenv
 MODE=direct
 UPSTREAM_TARGET=
-````
+```
 
 The direct-mode configuration allows all destinations but still blocks private, loopback, link-local and
 reserved IP ranges to reduce the risk of exposing internal services.
@@ -130,9 +130,9 @@ reserved IP ranges to reduce the risk of exposing internal services.
 The ACL applies to destinations, not to the Naive server's own listening hostname.
 
 The Caddy forward proxy does not impose a destination port whitelist in this
-configuration. It can therefore carry services on non-standard TCP ports, subject to the destination ACL.
+configuration. It can therefore carry services on non-standard TCP ports, subject to the destination ACL.  
 
-## Upstream mode
+## Upstream mode setup
 
 Set:
 
@@ -232,11 +232,39 @@ Naive Terminator requires a publicly trusted TLS certificate for `DOMAIN`.
 
 This project uses [acme.sh](https://github.com/acmesh-official/acme.sh) to obtain and renew certificates.
 
-Install acme.sh:
+### Install acme.sh
+
+Install cron first to enable automatic certificate renewal.
+
+**Debian / Ubuntu:**
 
 ```bash
-curl https://get.acme.sh | sh
+apt update
+apt install -y cron
+systemctl enable --now cron
 ```
+
+Install acme.sh with your email address:
+
+```bash
+curl https://get.acme.sh | sh -s email=YOUR_EMAIL
+```
+
+### Configure Let's Encrypt
+
+acme.sh uses ZeroSSL by default. Set Let's Encrypt as the default CA:
+
+```bash
+/root/.acme.sh/acme.sh --set-default-ca --server letsencrypt
+```
+
+### Issue the certificate
+
+Before issuing the certificate, ensure:
+
+- `DOMAIN` resolves to the VPS public IP.
+- TCP port 80 is reachable from the internet.
+- No other service is listening on TCP port 80.
 
 Create the certificate directory:
 
@@ -245,31 +273,56 @@ mkdir -p certs
 chmod 700 certs
 ```
 
-Issue a certificate using standalone HTTP-01 validation.
-Ensure TCP port 80 is reachable from the internet and not occupied by another service.
+Issue the certificate using standalone HTTP-01 validation:
 
 ```bash
-~/.acme.sh/acme.sh --issue --standalone -d YOUR_DOMAIN
+/root/.acme.sh/acme.sh --issue \
+  --server letsencrypt \
+  --standalone \
+  -d YOUR_DOMAIN
 ```
 
-Install the certificate:
+### Install the certificate
+
+Install the certificate into the paths expected by the Caddy configuration:
 
 ```bash
-~/.acme.sh/acme.sh --install-cert -d YOUR_DOMAIN \
+/root/.acme.sh/acme.sh --install-cert \
+  -d YOUR_DOMAIN \
   --key-file "$(pwd)/certs/YOUR_DOMAIN.key" \
   --fullchain-file "$(pwd)/certs/fullchain.cer"
 ```
 
 Replace `YOUR_DOMAIN` with the value configured in `.env`.
 
-Start Naive Terminator only after the certificate files have been installed:
+The resulting directory should contain:
+
+```text
+certs/
+├── fullchain.cer
+└── YOUR_DOMAIN.key
+```
+
+The private key is installed with restricted permissions.
+
+### Start Naive Terminator
+
+Start the service only after the certificate files have been installed:
 
 ```bash
 ./naive_terminator init
 ./naive_terminator start
+./naive_terminator status
 ```
 
-**Renewal:** acme.sh renews certificates automatically, but standalone validation requires port 80 to be available.
+### Renewal
+
+acme.sh installs a cron job that checks certificates for renewal automatically.
+
+Standalone HTTP-01 renewal requires TCP port 80 to remain available. Ensure that the VPS firewall and provider firewall allow inbound TCP port 80.
+
+The `--install-cert` command registers the certificate installation paths for subsequent renewals.
+
 
 ## NaiveProxy client
 
@@ -286,19 +339,54 @@ The local SOCKS5 listener is available at `127.0.0.1:1080`.
 
 ## Management
 
+The `naive_terminator` script provides the following commands:
+
+| Command | Description |
+|---|---|
+| `init` | Generate and validate the Caddy configuration |
+| `start` | Build and start the service |
+| `stop` | Stop the service |
+| `restart` | Validate configuration and recreate the container |
+| `status` | Show container status |
+| `logs` | Follow service logs |
+| `update` | Rebuild the image and restart the service |
+| `down` | Remove the container while preserving local data |
+| `help` | Show available commands |
+
+Examples:
+
 ```bash
-./naive_terminator validate
+# Initialize configuration
+./naive_terminator init
+
+# Build and start
 ./naive_terminator start
-./naive_terminator stop
-./naive_terminator restart
+
+# Check status
 ./naive_terminator status
+
+# Follow logs
 ./naive_terminator logs
+
+# Restart
+./naive_terminator restart
+
+# Rebuild and update
 ./naive_terminator update
+
+# Stop
+./naive_terminator stop
+
+# Remove container
 ./naive_terminator down
+
+# Show help
+./naive_terminator help
 ```
 
-`down` removes the container but preserves the local `data/` and
-`config/caddy/` directories.
+The `down` command removes the container but preserves the local `data/`, `config/caddy/` and `certs/` directories.
+
+The `validate` command is not implemented. Configuration validation is performed by `init`, `restart` and `update`.
 
 ## Limitations
 
