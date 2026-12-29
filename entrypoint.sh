@@ -18,15 +18,22 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 0' INT TERM
 
-if [[ "$mode" == "upstream" ]]; then
-    : "${UPSTREAM_TARGET:?UPSTREAM_TARGET is required in upstream mode}"
+case "$mode" in
+    direct)
+        ;;
 
-    /usr/local/bin/fixed-connector &
-    pids+=("$!")
-elif [[ "$mode" != "direct" ]]; then
-    echo "TERMINATOR_MODE must be direct or upstream" >&2
-    exit 1
-fi
+    upstream|relay)
+        : "${UPSTREAM_TARGET:?UPSTREAM_TARGET is required in ${mode} mode}"
+
+        /usr/local/bin/fixed-connector &
+        pids+=("$!")
+        ;;
+
+    *)
+        echo "MODE must be direct, upstream or relay" >&2
+        exit 1
+        ;;
+esac
 
 /usr/bin/caddy run \
     --config /config/Caddyfile \

@@ -62,11 +62,11 @@ require_config() {
     case "$MODE" in
         direct)
             ;;
-        upstream)
+        upstream|relay)
             validate_upstream_target
             ;;
         *)
-            die "MODE must be direct or upstream."
+            die "MODE must be direct, upstream or relay."
             ;;
     esac
 

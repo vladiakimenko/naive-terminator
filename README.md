@@ -3,11 +3,13 @@
 A standalone Docker deployment of NaiveProxy using the Naive-compatible Caddy
 `forward_proxy` module.
 
-Naive Terminator has two modes:
+Naive Terminator has three modes:
 
-- `direct`: terminate Naive and connect to the destination requested by the client.
+- `direct`: terminate Naive and connect directly to the destination requested by the client.
 - `upstream`: terminate Naive and forward the decrypted TCP stream to one fixed
   IP/domain and port.
+- `relay`: terminate Naive and forward each requested destination through a
+  configured SOCKS5 server.
 
 ## Architecture
 
@@ -50,6 +52,32 @@ example, those bytes may be a VLESS/Reality stream that is decrypted upstream.
 
 One terminator instance has one public listener and one fixed destination.
 
+
+### Relay mode
+
+```text
+NaiveProxy client
+       |
+       | Naive over TLS
+       v
+Naive Terminator
+       |
+       | HTTP CONNECT
+       v
+Fixed Connector
+       |
+       | SOCKS5 CONNECT
+       v
+SOCKS5 server (Xray / sing-box / other)
+       |
+       | TCP connection
+       v
+Requested destination
+```
+
+The client chooses the destination. The connector passes the original
+hostname and port to the SOCKS5 server, which establishes the connection.
+
 ## Requirements
 
 - Linux
@@ -87,7 +115,7 @@ chmod +x naive_terminator entrypoint.sh
 Caddy stores certificates and state in the local `./data` directory.
 Generated Caddy configuration is stored in `./config/caddy`.
 
-## Direct mode
+## Direct mode setup
 
 Set:
 
@@ -137,6 +165,66 @@ Important Docker networking detail:
   `host.docker.internal:<published-port>`.
 - For a service on another container, attach both containers to a shared
   Docker network and use its service/container DNS name.
+
+
+## Relay mode setup
+Relay mode forwards each requested destination through a SOCKS5 server.
+
+Set:
+
+```dotenv
+MODE=relay
+UPSTREAM_TARGET=host.docker.internal:1080
+```
+
+UPSTREAM_TARGET identifies the SOCKS5 server, not the final destination.
+
+For every CONNECT request, the connector:
+1. Extracts the requested hostname and port.
+2. Connects to the configured SOCKS5 server.
+3. Negotiates SOCKS5 with no authentication.
+4. Sends a SOCKS5 CONNECT request for the original destination.
+5. Relays traffic bidirectionally.
+DNS resolution
+When the requested destination is a domain name, the connector sends
+that domain name to the SOCKS5 server without resolving it locally.
+
+The SOCKS5 server performs destination DNS resolution.
+
+This allows the SOCKS5 server's DNS and routing policies to determine
+how destination names are resolved.
+Authentication and protocol support
+The initial implementation supports SOCKS5 CONNECT without authentication.
+
+SOCKS5 UDP ASSOCIATE is not supported. Relay mode carries TCP connections
+only.
+
+If the SOCKS5 server is unavailable, rejects authentication or refuses
+the destination, the connector returns an error. It never falls back
+to a direct connection.
+Docker networking
+If the SOCKS5 server runs on the VPS host:
+
+```dotenv
+MODE=relay
+UPSTREAM_TARGET=host.docker.internal:1080
+```
+
+The SOCKS5 service must listen on an address reachable from the Docker
+container. A service bound exclusively to the host's 127.0.0.1
+will not normally be reachable through host.docker.internal.
+
+If the SOCKS5 server runs in another container, attach both containers
+to a shared Docker network and use its service name:
+
+```dotenv
+MODE=relay
+UPSTREAM_TARGET=xray:1080
+```
+
+Do not expose an unauthenticated SOCKS5 listener publicly. Restrict
+access to the listener using firewall rules and Docker networking.
+
 
 ## TLS certificate
 
@@ -214,5 +302,8 @@ The local SOCKS5 listener is available at `127.0.0.1:1080`.
 
 ## Limitations
 
-- Carries TCP streams only.
+- All modes carry TCP streams only.
 - Upstream mode uses one fixed TCP destination per instance.
+- Relay mode requires a reachable SOCKS5 server.
+- Relay mode initially supports SOCKS5 without authentication.
+- Relay mode does not implement SOCKS5 UDP ASSOCIATE.
