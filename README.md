@@ -326,16 +326,146 @@ The `--install-cert` command registers the certificate installation paths for su
 
 ## NaiveProxy client
 
-Example client configuration:
+### Installation (Ubuntu / Debian)
+
+Install the required utilities:
+
+```bash
+sudo apt update
+sudo apt install -y curl jq xz-utils ca-certificates
+```
+
+Download the latest official Linux x64 release from [NaiveProxy GitHub Releases](https://github.com/klzgrad/naiveproxy/releases):
+
+```bash
+TMP_DIR=$(mktemp -d)
+
+DOWNLOAD_URL=$(
+  curl -fsSL https://api.github.com/repos/klzgrad/naiveproxy/releases/latest |
+  jq -r '.assets[] | select(.name | endswith("linux-x64.tar.xz")) | .browser_download_url' |
+  head -n 1
+)
+
+if [ -z "$DOWNLOAD_URL" ]; then
+  echo "Could not find a Linux x64 release"
+  exit 1
+fi
+
+curl -fL "$DOWNLOAD_URL" -o "$TMP_DIR/naiveproxy.tar.xz"
+tar -xJf "$TMP_DIR/naiveproxy.tar.xz" -C "$TMP_DIR"
+
+NAIVE_BIN=$(find "$TMP_DIR" -type f -name naive -executable -print -quit)
+
+if [ -z "$NAIVE_BIN" ]; then
+  echo "NaiveProxy executable not found in the archive"
+  exit 1
+fi
+
+mkdir -p "$HOME/.local/bin"
+install -m 755 "$NAIVE_BIN" "$HOME/.local/bin/naive"
+
+rm -rf "$TMP_DIR"
+```
+
+Ensure `$HOME/.local/bin` is in your `PATH`:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Check the installation:
+
+```bash
+naive --version
+```
+
+### Client configuration
+
+Create the configuration directory and file:
+
+```bash
+mkdir -p ~/.config/naiveproxy
+nano ~/.config/naiveproxy/config.json
+```
+
+Example configuration:
 
 ```json
 {
   "listen": "socks://127.0.0.1:1080",
-  "proxy": "https://your_username:your_password@proxy.example.com"
+  "proxy": "https://your_username:your_password@proxy.example.com:443",
+  "log": ""
 }
 ```
 
-The local SOCKS5 listener is available at `127.0.0.1:1080`.
+Configuration parameters:
+
+| Parameter | Description |
+|---|---|
+| `listen` | Local proxy listener. `socks://127.0.0.1:1080` starts a SOCKS5 proxy accessible only from the local machine. |
+| `proxy` | Remote NaiveProxy server URL, including protocol, credentials, hostname and port. |
+| `log` | Application log destination. An empty string sends logs to the terminal (stderr). A file path writes logs to that file. |
+| `log-net-log` | Optional path for Chromium NetLog output, used for detailed network diagnostics. |
+
+**Logging examples**
+
+Console logging:
+
+```json
+"log": ""
+```
+
+Write application logs to a file:
+
+```json
+"log": "/home/user/.config/naiveproxy/naive.log"
+```
+
+Enable detailed Chromium NetLog:
+
+```json
+"log-net-log": "/home/user/.config/naiveproxy/netlog.json"
+```
+
+NetLog files can be inspected using the [Chromium NetLog Viewer](https://netlog-viewer.appspot.com/).
+
+NetLog may contain sensitive connection metadata, URLs and other diagnostic information. Avoid sharing it publicly without reviewing its contents.
+
+### Running the client
+
+Start NaiveProxy using the configuration file:
+
+```bash
+naive ~/.config/naiveproxy/config.json
+```
+
+The local SOCKS5 listener is then available at:
+
+```text
+127.0.0.1:1080
+```
+
+Stop the client with `Ctrl+C`.
+
+### Testing the connection
+
+Use curl through the local SOCKS5 listener:
+
+```bash
+curl -v --socks5-hostname 127.0.0.1:1080 https://ifconfig.me
+```
+
+The returned IP address should be the public IP address of the remote proxy's outbound connection.
+
+For browsers, configure a SOCKS5 proxy:
+
+- Host: `127.0.0.1`
+- Port: `1080`
+- Remote DNS: enabled
+
+**Note:** `--socks5-hostname` and remote DNS ensure that destination hostnames are resolved through the proxy rather than locally.
+
+See the official [NaiveProxy usage documentation](https://github.com/klzgrad/naiveproxy/blob/master/USAGE.txt) for additional options.
 
 ## Management
 
@@ -385,8 +515,6 @@ Examples:
 ```
 
 The `down` command removes the container but preserves the local `data/`, `config/caddy/` and `certs/` directories.
-
-The `validate` command is not implemented. Configuration validation is performed by `init`, `restart` and `update`.
 
 ## Limitations
 
